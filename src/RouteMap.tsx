@@ -14,7 +14,7 @@ import {cities} from './cities'
 type Point = {x:number;y:number}
 type Drag = {kind:'pull'|'move'|'size';index:number;origin:Point;base:Trip;draft:Trip;started:boolean;radius:number}
 type Selection = {kind:'stops'|'legs'; index:number}
-type Props = {trip:Trip; notes:boolean; commit:(trip:Trip)=>void; preview:(trip:Trip|null)=>void; select:(s:Selection)=>void; placeCard:SuggestedPlace|null; selectPlace:(place:SuggestedPlace|null)=>void}
+type Props = {trip:Trip; notes:boolean; commit:(trip:Trip)=>void; preview:(trip:Trip|null)=>void; select:(s:Selection)=>void; placeCard:SuggestedPlace|null; selectPlace:(place:SuggestedPlace|null)=>void; flyTo?:{lng:number;lat:number;id:number}|null}
 const radius = (days:number)=>15+3.8*Math.sqrt(days)*Math.sqrt(Math.min(6,days))
 const ballScale = (zoom:number)=>Math.max(.28,Math.min(1,2**((zoom-7)/2.5)))
 const nearbyLongitude = (lng:number,reference:number)=>lng+360*Math.round((reference-lng)/360)
@@ -22,6 +22,9 @@ const localPlaces:SuggestedPlace[]=cities.map(({name,description,lng,lat})=>({
   name,description,lng,lat,kind:'city',importance:0,popularity:'',
   sourceUrl:'https://en.wikipedia.org/w/index.php?search='+encodeURIComponent(name+' '+description),
 }))
+// Five-point star, outer radius 11, for popular attractions (shape differs from the round city dots).
+const starPath=Array.from({length:10},(_,i)=>{const a=-Math.PI/2+i*Math.PI/5,r=i%2?4.6:11;return `${i?'L':'M'}${(r*Math.cos(a)).toFixed(2)} ${(r*Math.sin(a)).toFixed(2)}`}).join('')+'Z'
+const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v))
 const translate = (p:Point)=>`translate(${p.x},${p.y})`
 function projectStops(engine:maplibregl.Map,trip:Trip,centerLng=engine.getCenter().lng){
   let routeLng=centerLng
@@ -267,10 +270,19 @@ export function RouteMap(props:Props){
     engine.on('movestart',cancel)
     return ()=>{engine.off('movestart',cancel);cancel()}
   },[camera])
+  useEffect(()=>{
+    const target=props.flyTo,engine=map.current
+    if(!target||!engine)return
+    engine.flyTo({center:[nearbyLongitude(target.lng,engine.getCenter().lng),target.lat],zoom:Math.max(engine.getZoom(),11),essential:true})
+  },[props.flyTo])
   useEffect(()=>{if(message){const t=setTimeout(()=>setMessage(''),6000);return ()=>clearTimeout(t)}},[message])
   const trip=drag.current?.draft??props.trip
   const slack=Math.max(0,remaining(trip)), ratio=slack/Math.max(1,stayBudget(trip.total))
-  const candidates=useMemo(()=>[...places,...localPlaces],[places])
+  const candidates=useMemo(()=>{
+    const all=[...places,...localPlaces]
+    // A selected place (e.g. from search) keeps a visible marker even if it is not in the nearby suggestions.
+    return placeCard&&!all.some(p=>p.sourceUrl===placeCard.sourceUrl)?[placeCard,...all]:all
+  },[places,placeCard])
   useLayoutEffect(()=>{
     const overlay=svg.current!
     const pins=Array.from(overlay.querySelectorAll<SVGGElement>('.place-pin'))
@@ -301,7 +313,7 @@ export function RouteMap(props:Props){
         const point=engine.project([nearbyLongitude(place.lng,centerLng),place.lat])
         const show=visible.length<10&&point.x>=0&&point.x<=width&&point.y>=0&&point.y<=height&&
           (place.pageId===undefined||zoom>=4)&&
-          visible.every(other=>Math.hypot(point.x-other.point.x,point.y-other.point.y)>=24)
+          visible.every(other=>Math.hypot(point.x-other.point.x,point.y-other.point.y)>=28)
         if(show&&pin.hasAttribute('display'))pin.removeAttribute('display')
         if(!show&&!pin.hasAttribute('display'))pin.setAttribute('display','none')
         if(show){
@@ -320,11 +332,22 @@ export function RouteMap(props:Props){
         group.setAttribute('transform',translate(points[i]))
         if(scale===lastScale)return
         const r=radius(trip.stops[i].days)
-        const offset=r*scale-r
         ball.setAttribute('transform',`scale(${scale})`)
         label.setAttribute('y',String(r*scale+18))
         tag?.setAttribute('transform',translate({x:r*scale,y:-r*scale}))
-        if(handle&&sel)handle.setAttribute('transform',translate({x:Math.cos(sel.angle)*offset,y:Math.sin(sel.angle)*offset}))
+        if(handle&&sel?.id===trip.stops[i].id){
+          // The stick scales with the ball: shorter and thinner on small balls, never larger than the full-size design.
+          const rs=r*scale,k=clamp(scale,.6,1),len=clamp(rs*.5,12,26),cx=Math.cos(sel.angle),cy=Math.sin(sel.angle)
+          const x1=cx*(rs-6*k),y1=cy*(rs-6*k),x2=cx*(rs+len),y2=cy*(rs+len)
+          const lines=handle.querySelectorAll('line')
+          lines.forEach((line,n)=>{
+            line.setAttribute('x1',String(x1));line.setAttribute('y1',String(y1));line.setAttribute('x2',String(x2));line.setAttribute('y2',String(y2))
+            if(n===0)line.setAttribute('stroke-width',String(7.5*k))
+            if(n===1)line.setAttribute('stroke-width',String(4*k))
+          })
+          const knob=handle.querySelector('circle')
+          knob?.setAttribute('cx',String(x2));knob?.setAttribute('cy',String(y2));knob?.setAttribute('r',String(10*k))
+        }
       })
       lastScale=scale
     }
@@ -387,7 +410,7 @@ export function RouteMap(props:Props){
     redraw(v=>v+1)
   }
   const c=slack?'#e4572e':'#2f8f6b'
-  return <><div className="basemap" ref={host}/>{!new URLSearchParams(location.search).has('nofx')&&<div className="clouds" ref={clouds} aria-hidden="true"><i/><i/></div>}<svg ref={svg} className="route-overlay" visibility="hidden" aria-label="Trip yarn and stops" onPointerMove={move} onPointerUp={e=>{
+  return <><div className="basemap" ref={host}/>{!new URLSearchParams(location.search).has('nofx')&&<div className="clouds" ref={clouds} aria-hidden="true"><i/><i/></div>}<svg ref={svg} className={'route-overlay'+(new URLSearchParams(location.search).has('nofx')?' calm':'')} visibility="hidden" aria-label="Trip yarn and stops" onPointerMove={move} onPointerUp={e=>{
     if(drag.current?.started&&drag.current.kind!=='size')move(e)
     end(false)
   }} onPointerCancel={()=>end(true)} onLostPointerCapture={()=>end(true)}>
@@ -398,7 +421,9 @@ export function RouteMap(props:Props){
           if(e.key==='Enter'||e.key===' '){e.preventDefault();selectPlace(s)}
           if(e.key==='Escape')selectPlace(null)
         }}>
-        <title>{s.name}</title><circle className="place-pin-hit" r="11"/><circle className="place-pin-dot" r="4.5"/><text x="10" y="4">{s.name}</text>
+        <title>{s.name}</title><circle className="place-pin-hit" r="14"/>{s.kind==='attraction'
+          ?<><circle className="place-pin-halo" r="15"/><path className="place-pin-dot place-pin-star" d={starPath}/></>
+          :<circle className="place-pin-dot" r="4.5"/>}<text x={s.kind==='attraction'?15:10} y="4">{s.name}</text>
       </g>
     )}
     {trip.legs.map((leg,i)=><g key={leg.id} data-route-leg>
@@ -413,9 +438,10 @@ export function RouteMap(props:Props){
         <circle className="stop-center" r={r-4.5} onPointerDown={e=>begin(e,'move',i)}><title>{s.name} · Drag to move or click for details</title></circle>
         <circle className="stop-edge" r={r} onPointerDown={e=>begin(e,'size',i)}><title>Drag edge to resize stay</title></circle>
       </g>
-      {sel?.id===s.id&&(()=>{const cx=Math.cos(sel.angle),cy=Math.sin(sel.angle),x1=cx*(r-6),y1=cy*(r-6),x2=cx*(r+38),y2=cy*(r+38);return <g className="stop-handle" onPointerDown={e=>begin(e,'size',i)}>
-        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#22302a" strokeWidth="7.5" strokeLinecap="round"/><line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#c99a62" strokeWidth="4" strokeLinecap="round"/>
-        <line className="stop-handle-hit" x1={x1} y1={y1} x2={x2} y2={y2}/><circle cx={x2} cy={y2} r="10" fill="#ffc93c" stroke="#22302a" strokeWidth="2.8"><title>Drag to change the number of stays</title></circle></g>})()}
+      {sel?.id===s.id&&<g className="stop-handle" onPointerDown={e=>begin(e,'size',i)}>
+        {/* Geometry is set in syncOverlay so it follows the ball's zoom scale. */}
+        <line stroke="#22302a" strokeLinecap="round"/><line stroke="#c99a62" strokeLinecap="round"/>
+        <line className="stop-handle-hit"/><circle fill="#ffc93c" stroke="#22302a" strokeWidth="2.8"><title>Drag to change the number of stays</title></circle></g>}
       <text className="map-label" textAnchor="middle">{s.name} · {s.days} {s.days===1?'stay':'stays'}</text>
       {props.notes&&<g className="map-tag" onClick={()=>props.select({kind:'stops',index:i})}><rect width="25" height="20" rx="4"/><text x="5" y="15">✉</text></g>}
     </g>})}

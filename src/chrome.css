@@ -144,3 +144,24 @@
   .sl-chrome-sidebar:has(.place-card) { overflow-y: auto; padding: 0 5px 5px 0; pointer-events: auto; }
   .sl-chrome-sidebar .place-card { flex: none; }
 }
+
+/* Place search */
+.sl-search { position: relative; flex: 0 1 260px; min-width: 130px; pointer-events: auto; }
+.sl-search input {
+  width: 100%; min-height: 40px; padding: 7px 12px;
+  background: #fff; border: 2px solid var(--chrome-ink); border-radius: 12px;
+  box-shadow: 3px 4px var(--chrome-ink); font-size: .9375rem; font-weight: 600;
+}
+.sl-search ul {
+  position: absolute; top: calc(100% + 8px); left: 0; width: max(100%, 300px); max-height: 60vh; overflow-y: auto;
+  margin: 0; padding: 4px; list-style: none;
+  background: #fffdf7; border: 2px solid var(--chrome-ink); border-radius: 12px; box-shadow: 4px 4px var(--chrome-ink);
+}
+.sl-search li { display: flex; gap: 8px; align-items: flex-start; padding: 7px 8px; border-radius: 8px; cursor: pointer; }
+.sl-search li:hover, .sl-search li[aria-selected="true"] { background: #f3ecdc; }
+.sl-search li b, .sl-search li small { display: block; }
+.sl-search li small { color: #5b655f; font-size: .8125rem; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sl-search-icon { width: 16px; flex: none; text-align: center; color: #d9a400; }
+.sl-search-icon[data-kind="city"] { color: #d9a400; font-size: .75rem; padding-top: 3px; }
+.sl-search li.sl-search-status { cursor: default; color: #5b655f; font-size: .875rem; }
+.sl-search li.sl-search-status:hover { background: transparent; }

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Brand, YarnBall } from './art';
 import { stayBudget } from './model';
+import { searchDestinations } from './places';
+import type { SuggestedPlace } from './places';
 import './chrome.css';
 
 type ChromeProps = {
@@ -16,6 +18,7 @@ type ChromeProps = {
   onTotal: (days: number) => void;
   placeCard: ReactNode;
   onShowTips: () => void;
+  onPickPlace: (place: SuggestedPlace) => void;
 };
 
 export function PencilIcon() {
@@ -85,12 +88,69 @@ function Budget({total, remaining, onTotal}: Pick<ChromeProps, 'total' | 'remain
   </section>;
 }
 
+function SearchBox({onPick}: {onPick: (place: SuggestedPlace) => void}) {
+  const [text, setText] = useState('');
+  const [results, setResults] = useState<SuggestedPlace[]>([]);
+  const [status, setStatus] = useState<'idle' | 'loading' | 'empty' | 'error'>('idle');
+  const [active, setActive] = useState(-1);
+  const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const query = text.trim();
+    if (query.length < 2) { setResults([]); setStatus('idle'); return; }
+    const controller = new AbortController();
+    setStatus('loading');
+    const timer = setTimeout(() => {
+      searchDestinations(query, controller.signal).then(found => {
+        if (controller.signal.aborted) return;
+        setResults(found); setActive(-1); setStatus(found.length ? 'idle' : 'empty');
+      }).catch(() => { if (!controller.signal.aborted) { setResults([]); setStatus('error'); } });
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [text]);
+  useEffect(() => {
+    function slash(e: KeyboardEvent) {
+      const target = e.target as HTMLElement;
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || target.closest('input,textarea,[contenteditable]')) return;
+      e.preventDefault(); input.current?.focus();
+    }
+    window.addEventListener('keydown', slash);
+    return () => window.removeEventListener('keydown', slash);
+  }, []);
+  function pick(place: SuggestedPlace) {
+    setOpen(false); setText(place.name); onPick(place);
+  }
+  function key(e: React.KeyboardEvent) {
+    if (e.key === 'Escape') { if (open) setOpen(false); else { setText(''); input.current?.blur(); } return; }
+    if (!results.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive(i => (i + 1) % results.length); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setActive(i => (i <= 0 ? results.length : i) - 1); }
+    if (e.key === 'Enter') pick(results[active >= 0 ? active : 0]);
+  }
+  const showList = open && text.trim().length >= 2;
+  return <div className="sl-search" role="search">
+    <input ref={input} type="search" role="combobox" aria-label="Search places" aria-expanded={showList} aria-controls="sl-search-list"
+      aria-activedescendant={active >= 0 ? 'sl-search-' + active : undefined} placeholder="Search a place" autoComplete="off" maxLength={80}
+      value={text} onChange={e => { setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
+      onBlur={() => setTimeout(() => setOpen(false), 150)} onKeyDown={key}/>
+    {showList && <ul id="sl-search-list" role="listbox" aria-label="Search results">
+      {results.map((place, i) => <li key={place.sourceUrl} id={'sl-search-' + i} role="option" aria-selected={i === active}
+        onMouseDown={e => e.preventDefault()} onClick={() => pick(place)}>
+        <span className="sl-search-icon" data-kind={place.kind} aria-hidden="true">{place.kind === 'city' ? '●' : '★'}</span>
+        <span><b>{place.name}</b><small>{place.description}</small></span>
+      </li>)}
+      {status !== 'idle' && <li className="sl-search-status" role="status">{status === 'loading' ? 'Searching…' : status === 'empty' ? 'No places found' : 'Search is unavailable right now'}</li>}
+    </ul>}
+  </div>;
+}
+
 export function Chrome(props: ChromeProps) {
   const [tipsOpen, setTipsOpen] = useState(() => window.innerWidth >= 850 && window.innerHeight >= 600);
   return <div className="sl-chrome">
     <header className="sl-chrome-header">
       <div className="sl-chrome-brand"><button type="button" aria-label="SlackLine — My trips" onClick={props.onTrips}><Brand/></button></div>
       <div className="sl-chrome-trip"><TripName name={props.name} onName={props.onName}/><div className="sl-chrome-route" title={props.routeLabel}>{props.routeLabel}</div></div>
+      <SearchBox onPick={props.onPickPlace}/>
       <nav className="sl-chrome-actions" aria-label="Trip controls">
         <button type="button" onClick={props.onTrips}>My trips</button>
         <button type="button" aria-pressed={props.notes} onClick={props.onNotes}><NotesIcon/>{props.notes ? 'Hide notes' : 'Show notes'}</button>

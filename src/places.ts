@@ -103,7 +103,7 @@ const wrapLongitude = (lng: number) => ((lng + 180) % 360 + 360) % 360 - 180
 const radians = Math.PI / 180
 const settlement = /\b(city|cities|town(ship)?|village|settlement|capital|municipality|suburb|neighbou?rhood|parish|borough)\b/i
 const attraction = /\b(city hall|city park|town hall|museum|gallery|library|cathedral|church|mosque|synagogue|temple|shrine|monastery|abbey|palace|castle|fort(ress)?|tower|plaza|square|market|gardens?|parks?|reserve|heritage|landmark|monument|memorial|bridge|beach|island|lake|waterfall|mountain|volcano|archaeological|historic site|stadium|theat(er|re)|university|aquarium|zoo)\b/i
-const isEvent = /\b(battle|massacre|earthquake|treaty|disaster|election|attack|bombing|siege|football club|political party|tournament|competition|airline|company|former country)\b/i
+const isEvent = /\b(battle|massacre|earthquake|treaty|disaster|election|attack|bombing|siege|football club|political party|tournament|competition|airline|company|former country|protest(s|er)?|demonstrations|incident|activists|uprising|riot)\b/i
 function destinationKind(description: string): SuggestedPlace['kind'] | undefined {
   const city = description.match(settlement)?.index ?? Infinity
   const site = description.match(attraction)?.index ?? Infinity
@@ -177,4 +177,28 @@ export async function suggestPlaces(bounds: PlaceBounds, signal?: AbortSignal): 
     place.lat >= bounds.south && place.lat <= bounds.north &&
     (width >= 360 || ((place.lng - bounds.west) % 360 + 360) % 360 <= width)
   ).slice(0, 10)
+}
+
+// Search box: English-only. Wikipedia finds sites (e.g. Great Wall); Open-Meteo adds towns it lacks.
+export async function searchDestinations(query: string, signal?: AbortSignal): Promise<SuggestedPlace[]> {
+  const text = query.trim()
+  if (text.length < 2) return []
+  const [pages, towns] = await Promise.all([
+    searchWikipedia(text, 8, signal).catch(() => [] as WikiPage[]),
+    searchPlaces(text, signal).catch(() => [] as SuggestedPlace[]),
+  ])
+  signal?.throwIfAborted()
+  const wiki = pages.flatMap((page): SuggestedPlace[] => {
+    const coord = page.coordinates?.[0]
+    const description = page.description
+    if (!coord || !description || isEvent.test(description)) return []
+    return [{
+      name: page.title, lat: coord.lat, lng: coord.lon, description,
+      kind: destinationKind(description) ?? 'attraction', importance: 1 / page.index, popularity: '',
+      sourceUrl: 'https://en.wikipedia.org/?curid=' + page.pageid, pageId: page.pageid,
+    }]
+  })
+  const seen = new Set(wiki.map(place => place.name.toLowerCase()))
+  const extra = towns.filter(town => !seen.has(town.name.toLowerCase())).sort((a, b) => b.importance - a.importance).slice(0, 4)
+  return [...wiki, ...extra].slice(0, 8)
 }

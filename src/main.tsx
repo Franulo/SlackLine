@@ -212,7 +212,7 @@ function App(){
   const [page,setPage]=useState<'ticket'|'planner'|'trips'>('trips')
   const [preview,setPreview]=useState<Trip|null>(null),[notes,setNotes]=useState(false)
   const [selected,select]=useState<Selection|null>(null),[dateOpen,setDateOpen]=useState(false),[error,setError]=useState('')
-  const [placeCard,setPlaceCard]=useState<SuggestedPlace|null>(null)
+  const [placeCard,setPlaceCard]=useState<SuggestedPlace|null>(null),[flyTo,setFlyTo]=useState<{lng:number;lat:number;id:number}|null>(null)
   function store(data:Library){
     setLibrary(data)
     try{localStorage.setItem(key,JSON.stringify(data));setError('')}
@@ -244,9 +244,9 @@ function App(){
     page==='trips'?<main className="library"><header><Brand/><button onClick={()=>setPage('ticket')}>New trip</button></header><section><h1>My trips</h1>
     {library.trips.length===0?<p>Your saved trips will appear here.</p>:<TripList trips={library.trips} open={open} remove={deleteTrip} reorder={reorderTrip}/>}</section></main>:
     trip&&live&&<main className="planner">
-      <RouteMap key={trip.id} trip={trip} notes={notes} preview={setPreview} commit={t=>{save(t);select(null);setPlaceCard(null)}} select={s=>{select(s);setDateOpen(false);setPlaceCard(null)}} placeCard={placeCard} selectPlace={selectPlace}/>
+      <RouteMap key={trip.id} trip={trip} notes={notes} preview={setPreview} commit={t=>{save(t);select(null);setPlaceCard(null)}} select={s=>{select(s);setDateOpen(false);setPlaceCard(null)}} placeCard={placeCard} selectPlace={selectPlace} flyTo={flyTo}/>
       <Chrome name={trip.name} total={live.total} remaining={remaining(live)} routeLabel={trip.stops.map(s=>s.name).join(' → ')+(trip.mode==='loop'?' ↺':'')} notes={notes} onName={name=>save({...trip,name})} onTrips={()=>setPage('trips')} onTotal={total=>save({...trip,total})} onNotes={()=>{setNotes(!notes);select(null)}}
-        placeCard={placeCard&&<PlaceCard key={placeCard.sourceUrl} place={placeCard} close={()=>setPlaceCard(null)}/>} onShowTips={()=>setPlaceCard(null)}/>
+        placeCard={placeCard&&<PlaceCard key={placeCard.sourceUrl} place={placeCard} close={()=>setPlaceCard(null)}/>} onShowTips={()=>setPlaceCard(null)} onPickPlace={p=>{selectPlace(p);setFlyTo({lng:p.lng,lat:p.lat,id:Date.now()})}}/>
       <div className="date-controls"><button aria-expanded={dateOpen} onClick={()=>{setDateOpen(!dateOpen);select(null);setPlaceCard(null)}}>{trip.absolute?'Calendar dates':'Relative days'} ▾</button>
       {dateOpen&&<div className="panel"><label>Trip start<input type="date" value={trip.startDate} onChange={e=>save({...trip,startDate:e.target.value,absolute:!!e.target.value&&trip.absolute})}/></label>
       <label><input type="checkbox" disabled={!trip.startDate} checked={trip.absolute} onChange={e=>save({...trip,absolute:e.target.checked})}/> Show calendar dates</label>

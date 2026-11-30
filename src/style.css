@@ -10,6 +10,11 @@ h1,h2{font-family:Fraunces,Georgia,serif}button:focus-visible,a:focus-visible,in
 .place-pin{cursor:pointer}
 .place-pin-hit{fill:transparent;pointer-events:all}
 .place-pin-dot{fill:#2f8f6b;stroke:#fffdf7;stroke-width:1.5}
+.place-pin-star{fill:#ffc93c;stroke:#22302a;stroke-width:1.8;stroke-linejoin:round;filter:drop-shadow(0 1px 1px rgb(34 48 42 / .45))}
+.place-pin-halo{fill:#ffc93c;opacity:.2;pointer-events:none;transform-box:fill-box;transform-origin:center;animation:pin-pulse 2.8s ease-in-out infinite}
+.route-overlay.calm .place-pin-halo{animation:none}
+@keyframes pin-pulse{0%,100%{transform:scale(.8);opacity:.28}50%{transform:scale(1.15);opacity:.08}}
+@media (prefers-reduced-motion:reduce){.place-pin-halo{animation:none}}
 .place-pin[data-kind=city] .place-pin-dot{fill:#ffc93c;stroke:#22302a}
 .place-pin text{opacity:0;font-size:12px}
 .place-pin:hover text,.place-pin:focus-visible text,.place-pin[aria-expanded=true] text{opacity:1}
@@ -21,8 +26,8 @@ h1,h2{font-family:Fraunces,Georgia,serif}button:focus-visible,a:focus-visible,in
   --fit-width:min(var(--postcard-width, 330px),calc(100% - 16px));
   --fit-height:min(var(--postcard-height, 380px),calc(100% - 16px));
   position:absolute;
-  left:clamp(8px,var(--postcard-left, 20px),calc(100% - var(--fit-width) - 8px));
-  top:clamp(8px,var(--postcard-top, 28%),calc(100% - var(--fit-height) - 8px));
+  left:clamp(8px,var(--postcard-left, calc(50% - var(--fit-width) / 2)),calc(100% - var(--fit-width) - 8px));
+  top:clamp(8px,var(--postcard-top, 12%),calc(100% - var(--fit-height) - 8px));
   width:var(--fit-width);
   height:var(--fit-height);
   z-index:9;

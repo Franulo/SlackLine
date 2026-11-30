@@ -67,3 +67,24 @@ Here are the instructions you gave me in this conversation, in order:
 12. Fix the calendar itinerary so the full numbers for stops 10 and 11 are visible. Their leading digits are clipped.
 13. Use the available space to the left of the calendar popup and make it wide enough for most itinerary entries to fit on one line.
 14. Reduce the extra whitespace on the right of the calendar popup. Give it a fixed height and let users scroll through the itinerary.
+
+## Map markers, search, and postcard placement
+
+15. Make popular places with a Wikipedia card easier to notice. The small green dot gets lost among the map colors and roads, so new users may not discover the feature. Add a signifier (a different color or an extra mark) that also tells users the place is popular and invites them to open it. You compared shape options in the dialog (star, pin, glowing dot) and chose **A, the star**. You did not answer whether to show a first-use hint bubble, so I left it out.
+16. Make the stick on each ball proportional. When a ball is small the stick is still large, and it does not change as the ball grows. Make it adapt to the ball, or make it smaller overall.
+17. Add a search box at the top of the page so that users who know where they want to go (for example the Great Wall or Tiananmen in Beijing) don't have to zoom and hunt for markers. A match should connect to the existing Wikipedia note. English search only. Results only show the existing Wikipedia and Wikivoyage notes, with no "add to trip" button.
+18. Show the distance between places on the route. You asked me to check whether it already exists and skip it if so. It already appears while dragging the yarn and in the travel postcard, so nothing was added.
+19. Open notes in the horizontal center of the page, near the top, so they don't cover the route.
+20. Before changing anything, review these ideas against `docs/Technical Req.md` and report difficulty, necessity, and approach in the dialog. You approved the plan before I edited the code.
+
+21. The white-outlined green star was still not noticeable enough against the light map. You chose option 2 from the dialog: a larger gold star with a dark outline.
+
+22. Make the search box hint clearer. After I suggested options, you chose the simplest one: set the placeholder to "Search a place" and remove the trailing dots and `( / )` hint.
+
+### Implementation notes
+
+- Attractions render as a gold star (about 22px) with a dark outline and a soft pulsing halo; cities keep the round yellow dot. The halo stops under reduced-motion and `?nofx`.
+- The stick length, thickness, and knob size are set in `syncOverlay`, so they follow the zoom scale without extra React renders.
+- Search combines Wikipedia (sites) and Open-Meteo (towns), debounced and cancellable. Choosing a result flies the map there and opens the place card, with a marker kept visible for the selected place.
+- Postcards default to `left: 50%` centered and `top: 12%`. Dragged positions still override this.
+
