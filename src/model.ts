@@ -1,12 +1,37 @@
 export type Place = {name: string; lng: number; lat: number}
-export type Stop = Place & {id: string; days: number; note: string}
+export type Stop = Place & {id: string; days: number; note: string; customName?: boolean}
 export type Leg = {id: string; days: number; note: string}
 export type Trip = {
   id: string; name: string; mode: 'open' | 'loop'; total: number
   stops: Stop[]; legs: Leg[]; startDate: string; absolute: boolean
 }
 const newLeg = (): Leg => ({id: crypto.randomUUID(), days: 0, note: ''})
-const newStop = (place: Place, days: number): Stop => ({...place, id: crypto.randomUUID(), days, note: ''})
+const GENERIC = 'Map stop'
+const isGeneric = (name: string) => /^Map stop( \d+)?$/.test(name)
+// "Map stop 1", "Map stop 2"… so an itinerary never lists identical names.
+function genericName(others: Stop[]) {
+  const used = others.flatMap(s => isGeneric(s.name) ? [Number(s.name.split(' ')[2] ?? 1)] : [])
+  return GENERIC + ' ' + (Math.max(0, ...used) + 1)
+}
+const newStop = (place: Place, days: number, others: Stop[] = []): Stop =>
+  ({...place, name: place.name === GENERIC ? genericName(others) : place.name, id: crypto.randomUUID(), days, note: ''})
+/** Move a stop to a new place. A name the user typed is kept; otherwise the name follows the place. */
+export function relocate(stop: Stop, place: Place, others: Stop[]): Stop {
+  if (stop.customName) return {...stop, lng: place.lng, lat: place.lat}
+  const name = place.name !== GENERIC ? place.name : isGeneric(stop.name) ? stop.name : genericName(others)
+  return {...stop, lng: place.lng, lat: place.lat, name}
+}
+/** The name a stop gets when its custom name is cleared. */
+export const defaultStopName = (trip: Trip, index: number) =>
+  trip.stops[index] && isGeneric(trip.stops[index].name) ? trip.stops[index].name : genericName(trip.stops.filter((_, i) => i !== index))
+export function renameStop(trip: Trip, index: number, value: string): Trip {
+  const stop = trip.stops[index]
+  if (!stop) return trip
+  const name = value.trim().slice(0, 80)
+  const next: Stop = name ? {...stop, name, customName: true}
+    : {...stop, name: genericName(trip.stops.filter((_, i) => i !== index)), customName: false}
+  return {...trip, stops: trip.stops.map((s, i) => i === index ? next : s)}
+}
 
 export function createTrip(name: string, total: number, mode: Trip['mode'], from: Place, to: Place, startDate: string): Trip {
   const budget = stayBudget(total)
@@ -28,7 +53,7 @@ export function allocate(trip: Trip, kind: 'stops' | 'legs', index: number, days
 }
 export function insert(trip: Trip, index: number, place: Place): Trip {
   if (!trip.legs[index]) return trip
-  const stop = newStop(place, remaining(trip) > 0 ? 1 : 0)
+  const stop = newStop(place, remaining(trip) > 0 ? 1 : 0, trip.stops)
   return {...trip, stops: trip.stops.toSpliced(index + 1, 0, stop), legs: trip.legs.toSpliced(index + 1, 0, newLeg())}
 }
 export function removeStop(trip: Trip, index: number): Trip {

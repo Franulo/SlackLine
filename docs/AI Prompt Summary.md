@@ -81,10 +81,14 @@ Here are the instructions you gave me in this conversation, in order:
 
 22. Make the search box hint clearer. After I suggested options, you chose the simplest one: set the placeholder to "Search a place" and remove the trailing dots and `( / )` hint.
 
+23. The itinerary lists every unnamed stop as "Map stop", which repeats and is unclear. Let users give each place a custom name, with the default still being the city name or "Map stop". You asked for a plan first and approved the key detail: if a renamed stop is dragged onto another place such as Paris, it moves there but keeps the name the user typed.
+
+24. The pencil icon for renaming a stop felt unnecessary. You asked for renaming to work like the "Number of stays" field. I compared clicking the title with a labeled field and you chose the labeled field (option B).
+
 ### Implementation notes
 
 - Attractions render as a gold star (about 22px) with a dark outline and a soft pulsing halo; cities keep the round yellow dot. The halo stops under reduced-motion and `?nofx`.
 - The stick length, thickness, and knob size are set in `syncOverlay`, so they follow the zoom scale without extra React renders.
 - Search combines Wikipedia (sites) and Open-Meteo (towns), debounced and cancellable. Choosing a result flies the map there and opens the place card, with a marker kept visible for the selected place.
 - Postcards default to `left: 50%` centered and `top: 12%`. Dragged positions still override this.
-
+- Stops are renamed with a "Stop name" field above "Number of stays" in the Stay postcard (saved on Enter or blur like the days field; clearing it restores the default, which shows as the placeholder). A `customName` flag keeps the typed name when the stop is dragged. Unnamed map stops are numbered ("Map stop 1", "Map stop 2") so they are not duplicated. Older saved trips need no migration.

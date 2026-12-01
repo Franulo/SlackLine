@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {PointerEvent as ReactPointer} from 'react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import {allocate,distance,insert,remaining,stayBudget} from './model'
+import {allocate,distance,insert,relocate,remaining,stayBudget} from './model'
 import type {Trip,Place} from './model'
 import {findCityArticle,loadPlacePreview,suggestPlaces} from './places'
 import type {SuggestedPlace} from './places'
@@ -388,11 +388,11 @@ export function RouteMap(props:Props){
       place=cityNear(engine,cityLayers.current,p,ll.lng,best)??place
       if(d.kind==='pull'){
         if(d.draft===base)d.draft=insert(base,index,place)
-        d.draft={...d.draft,stops:d.draft.stops.map((s,i)=>i===index+1?{...s,...place}:s)}
+        d.draft={...d.draft,stops:d.draft.stops.map((s,i)=>i===index+1?relocate(s,place,d.draft.stops.filter((_,n)=>n!==i)):s)}
         const next=base.stops[(index+1)%base.stops.length]
         setHint(base.stops.length===1?km(base.stops[0],place)+' each way':km(base.stops[index],place)+' · '+km(place,next))
       }else{
-        d.draft={...base,stops:base.stops.map((s,i)=>i===index?{...s,...place}:s)}
+        d.draft={...base,stops:base.stops.map((s,i)=>i===index?relocate(s,place,base.stops.filter((_,n)=>n!==i)):s)}
       }
     }
     props.preview(d.draft);redraw(v=>v+1)
