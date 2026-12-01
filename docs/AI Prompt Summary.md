@@ -14,7 +14,11 @@ I used OpenAI Codex to help plan and develop SlackLine. The earlier entries para
 | 8     | Change the opening screen to the menu of previously planned trips. Improve the city picker because it offered too few choices, and address the awkward GeoNames link.                                                                                                                                                                                                                            |
 | 9     | Explain how to stop the running app.                                                                                                                                                                                                                                                                                                                                                             |
 | 10    | Stop the local SlackLine server and give me the command to start it again.                                                                                                                                                                                                                                                                                                                       |
-| 11    | Summarize my prompts in a file in the project's docs folder so I can disclose the AI assistance in my submission.                                                                                                                                                                                                                                                                                
+| 11    | Summarize my prompts in a file in the project's docs folder so I can disclose the AI assistance in my submission.                                                                                                                                                                                                                                                                                |
+
+## Codex's contribution
+
+Codex drafted the implementation plan and acceptance checklist, wrote application code, and ran build and data checks. Codex proposed browser local storage for saved trips, chose the default map tile provider, and implemented the city-picker feedback by adding 44 initial destinations and moving the provider link into a credits section. My request to meet every requirement was a project goal. At the time of this summary, the full browser acceptance checklist still awaited verification.
 
 
 AI prompt No.2
@@ -77,28 +81,18 @@ Here are the instructions you gave me in this conversation, in order:
 
 22. Make the search box hint clearer. After I suggested options, you chose the simplest one: set the placeholder to "Search a place" and remove the trailing dots and `( / )` hint.
 
+23. The itinerary lists every unnamed stop as "Map stop", which repeats and is unclear. Let users give each place a custom name, with the default still being the city name or "Map stop". You asked for a plan first and approved the key detail: if a renamed stop is dragged onto another place such as Paris, it moves there but keeps the name the user typed.
+
+24. The pencil icon for renaming a stop felt unnecessary. You asked for renaming to work like the "Number of stays" field. I compared clicking the title with a labeled field and you chose the labeled field (option B).
+
 ### Implementation notes
 
 - Attractions render as a gold star (about 22px) with a dark outline and a soft pulsing halo; cities keep the round yellow dot. The halo stops under reduced-motion and `?nofx`.
 - The stick length, thickness, and knob size are set in `syncOverlay`, so they follow the zoom scale without extra React renders.
 - Search combines Wikipedia (sites) and Open-Meteo (towns), debounced and cancellable. Choosing a result flies the map there and opens the place card, with a marker kept visible for the selected place.
 - Postcards default to `left: 50%` centered and `top: 12%`. Dragged positions still override this.
+- Stops are renamed with a "Stop name" field above "Number of stays" in the Stay postcard (saved on Enter or blur like the days field; clearing it restores the default, which shows as the placeholder). A `customName` flag keeps the typed name when the stop is dragged. Unnamed map stops are numbered ("Map stop 1", "Map stop 2") so they are not duplicated. Older saved trips need no migration.
 
-## Yarn tension while zooming
+## Merge resolution
 
-23. Fix the yarn tightening when zooming in. In the two Iberian escape screenshots, the Lisbon–Barcelona strand looks tighter at the closer zoom even though the trip length and stay allocations are identical.
-
-### Implementation notes
-
-- The yarn bend scales with the projected length of the leg, so a given stay budget produces the same curve shape across zoom levels.
-
-## Planner header
-
-24. Keep the arrow-separated route summary below the trip name from overlapping the place search bar. The Iberian escape screenshot shows the route through Lisbon, Porto, Valladolid, and Madrid extending beneath search.
-
-### Implementation notes
-
-- Long routes truncate within the trip name column. The full route remains available on hover.
-
-
-
+25. Finish the in-progress merge using Kexin's version wherever the branches conflict.

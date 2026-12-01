@@ -6,7 +6,7 @@ import {Brand,YarnBall} from './art'
 import {Chrome,CloseIcon,NotesIcon,PencilIcon} from './Chrome'
 import {PlaceCard,RouteMap} from './RouteMap'
 import type {SuggestedPlace} from './places'
-import {allocate,createTrip,distance,rangeLabel,remaining,removeStop} from './model'
+import {allocate,createTrip,defaultStopName,distance,rangeLabel,remaining,removeStop,renameStop} from './model'
 import type {Trip} from './model'
 import './style.css'
 
@@ -64,7 +64,7 @@ function PostcardNotes({text,placeholder,save}:{text:string;placeholder:string;s
 }
 
 function Postcard({trip,selection,close,save}:{trip:Trip;selection:Selection;close:()=>void;save:(t:Trip)=>void}){
-  const [daysDraft,setDaysDraft]=useState<string|null>(null)
+  const [daysDraft,setDaysDraft]=useState<string|null>(null),[nameDraft,setNameDraft]=useState<string|null>(null),cancelRename=useRef(false)
   const panel=useRef<HTMLElement>(null)
   const gesture=useRef<{kind:PostcardHandle;pointerId:number;x:number;y:number;box:ReturnType<typeof measure>}|null>(null)
   function measure(){
@@ -116,12 +116,19 @@ function Postcard({trip,selection,close,save}:{trip:Trip;selection:Selection;clo
   return <section ref={panel} className="panel editor" aria-label="Route postcard" onPointerMove={track} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
     <header className="editor-header" onPointerDown={e=>start(e,'move')}>
       <div className="editor-title" tabIndex={0} title="Drag to move postcard, or use the arrow keys" onKeyDown={e=>nudge(e,'move')}>
-        <small>{travel?'Travel postcard':'Stay postcard'}</small><h2>{travel?stop.name+' → '+next.name:stop.name}</h2>
+        <small>{travel?'Travel postcard':'Stay postcard'}</small>
+        <h2>{travel?stop.name+' → '+next.name:stop.name}</h2>
       </div>
       <button type="button" aria-label="Close postcard" onPointerDown={e=>e.stopPropagation()} onClick={close}><CloseIcon/></button>
     </header>
     <div className="editor-body">
     <p>{rangeLabel(trip,index,travel)}{travel?' · '+Math.round(distance(stop,next)).toLocaleString()+' km':''}</p>
+    {!travel&&<label>Stop name<input type="text" maxLength={80} autoComplete="off" placeholder={defaultStopName(trip,index)}
+      value={nameDraft??(stop.customName||!/^Map stop( \d+)?$/.test(stop.name)?stop.name:'')}
+      onChange={e=>setNameDraft(e.target.value)}
+      onBlur={()=>{if(!cancelRename.current&&nameDraft!==null)save(renameStop(trip,index,nameDraft));cancelRename.current=false;setNameDraft(null)}}
+      onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();if(e.key==='Escape'){cancelRename.current=true;e.currentTarget.blur()}}}
+    /></label>}
     <label>{travel?'Overnight travel (nights)':'Number of stays'}<input type="number" min={minDays} max={maxDays} step={1}
       aria-describedby={travel?'overnight-travel-help':undefined}
       value={daysDraft??item.days}
