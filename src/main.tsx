@@ -6,7 +6,7 @@ import {Brand,YarnBall} from './art'
 import {Chrome,CloseIcon,NotesIcon,PencilIcon} from './Chrome'
 import {PlaceCard,RouteMap} from './RouteMap'
 import type {SuggestedPlace} from './places'
-import {allocate,createTrip,defaultStopName,distance,rangeLabel,remaining,removeStop,renameStop} from './model'
+import {allocate,createTrip,defaultStopName,legDistanceLabel,rangeLabel,remaining,removeStop,renameStop} from './model'
 import type {Trip} from './model'
 import './style.css'
 
@@ -122,7 +122,9 @@ function Postcard({trip,selection,close,save}:{trip:Trip;selection:Selection;clo
       <button type="button" aria-label="Close postcard" onPointerDown={e=>e.stopPropagation()} onClick={close}><CloseIcon/></button>
     </header>
     <div className="editor-body">
-    <p>{rangeLabel(trip,index,travel)}{travel?' · '+Math.round(distance(stop,next)).toLocaleString()+' km':''}</p>
+    <p>{travel&&item.days===0?'Same day':rangeLabel(trip,index,travel)}
+      {travel&&trip.stops.length>1&&<> <span title="Approximate straight-line distance">(≈{legDistanceLabel(trip,index)})</span></>}
+    </p>
     {!travel&&<label>Stop name<input type="text" maxLength={80} autoComplete="off" placeholder={defaultStopName(trip,index)}
       value={nameDraft??(stop.customName||!/^Map stop( \d+)?$/.test(stop.name)?stop.name:'')}
       onChange={e=>setNameDraft(e.target.value)}
@@ -257,7 +259,10 @@ function App(){
       <div className="date-controls"><button aria-expanded={dateOpen} onClick={()=>{setDateOpen(!dateOpen);select(null);setPlaceCard(null)}}>{trip.absolute?'Calendar dates':'Relative days'} ▾</button>
       {dateOpen&&<div className="panel"><label>Trip start<input type="date" value={trip.startDate} onChange={e=>save({...trip,startDate:e.target.value,absolute:!!e.target.value&&trip.absolute})}/></label>
       <label><input type="checkbox" disabled={!trip.startDate} checked={trip.absolute} onChange={e=>save({...trip,absolute:e.target.checked})}/> Show calendar dates</label>
-      <ol className="date-list">{trip.stops.map((s,i)=><li key={s.id}>{s.name} · {rangeLabel(trip,i)}{trip.legs[i]?.days>0&&<small>Travel · {rangeLabel(trip,i,true)}</small>}</li>)}</ol></div>}</div>
+      <ol className="date-list">{trip.stops.map((s,i)=><li key={s.id}>{s.name} · {rangeLabel(trip,i)}
+        {trip.legs[i]&&trip.stops.length>1&&<small>To {trip.stops[(i+1)%trip.stops.length].name} · ≈ {legDistanceLabel(trip,i)} straight-line</small>}
+        {trip.legs[i]?.days>0&&<small>Travel · {rangeLabel(trip,i,true)}</small>}
+      </li>)}</ol></div>}</div>
       {selected&&<Postcard key={trip[selected.kind][selected.index]?.id} trip={trip} selection={selected} save={save} close={()=>select(null)}/>}</main>}
     {error&&<output className="map-message">{error}</output>}</>
 }

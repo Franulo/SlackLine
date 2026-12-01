@@ -67,6 +67,17 @@ export function distance(a: Place, b: Place) {
   const h = Math.sin((b.lat-a.lat)*rad/2)**2 + Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((b.lng-a.lng)*rad/2)**2
   return 12742 * Math.asin(Math.sqrt(Math.min(1,h)))
 }
+const kilometers = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1})
+const wholeUnits = new Intl.NumberFormat(undefined, {maximumFractionDigits: 0})
+
+/** Straight-line estimate from the leg's saved or provisional stop coordinates. */
+export function legDistanceLabel(trip: Trip, index: number) {
+  const from = trip.stops[index]
+  const to = trip.stops[(index + 1) % trip.stops.length]
+  const km = distance(from, to)
+  if (km < 1) return wholeUnits.format(km * 1000) + ' m'
+  return (km < 10 ? kilometers : wholeUnits).format(km) + ' km'
+}
 export function rangeLabel(trip: Trip, index: number, travel = false) {
   const offset = trip.stops.slice(0,index).reduce((n,s,i)=>n+s.days+trip.legs[i].days,0) + (travel ? trip.stops[index].days : 0)
   const count = travel ? trip.legs[index].days : trip.stops[index].days

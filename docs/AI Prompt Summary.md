@@ -96,3 +96,9 @@ Here are the instructions you gave me in this conversation, in order:
 ## Adding route stops
 
 25. Add new stops only when the user grabs and drags the yarn. A click on the map should leave the route as it is.
+
+## Edge allocation and distance estimates
+
+26. The day allocation works, but the distance estimate still does not. Plan and implement a fix for the missing technical requirement.
+27. For requirement 7, show the approximate distance between the relevant locations as I pull the yarn to add a stop. Straight-line or estimated travel distance is acceptable. Update it smoothly during the drag and keep the estimate in the route information after the drop. Keep support for adding, changing, and removing time on a travel connection, with the remaining trip budget updating accordingly.
+28. Keep the distance estimate and make its annotation more compact in the travel postcard. Remove the middle dot between the travel timing and the distance.

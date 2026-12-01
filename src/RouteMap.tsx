@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react'
 import type {PointerEvent as ReactPointer} from 'react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import {allocate,distance,insert,relocate,remaining,stayBudget} from './model'
+import {allocate,distance,insert,legDistanceLabel,relocate,remaining,stayBudget} from './model'
 import type {Trip,Place} from './model'
 import {findCityArticle,loadPlacePreview,suggestPlaces} from './places'
 import type {SuggestedPlace} from './places'
@@ -12,7 +12,10 @@ import {YarnBall,Cat} from './art'
 import {cities} from './cities'
 
 type Point = {x:number;y:number}
-type Drag = {kind:'pull'|'move'|'size';index:number;origin:Point;base:Trip;draft:Trip;started:boolean;radius:number}
+type Drag = {
+  kind:'pull'|'move'|'size'; index:number; pointerId:number; origin:Point; position:Point
+  base:Trip; draft:Trip; started:boolean; radius:number; frame?:number
+}
 type Selection = {kind:'stops'|'legs'; index:number}
 type Props = {trip:Trip; notes:boolean; commit:(trip:Trip)=>void; preview:(trip:Trip|null)=>void; select:(s:Selection)=>void; placeCard:SuggestedPlace|null; selectPlace:(place:SuggestedPlace|null)=>void; flyTo?:{lng:number;lat:number;id:number}|null}
 const radius = (days:number)=>15+3.8*Math.sqrt(days)*Math.sqrt(Math.min(6,days))
@@ -33,7 +36,6 @@ function projectStops(engine:maplibregl.Map,trip:Trip,centerLng=engine.getCenter
     return engine.project([routeLng,s.lat])
   })
 }
-const km = (a:Place,b:Place)=>Math.round(distance(a,b)).toLocaleString()+' km'
 const mid = (a:Point,b:Point)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2})
 function curve(a:Point,b:Point,sag:number,loop:boolean,single:boolean) {
   if(single){
@@ -218,14 +220,30 @@ export function PlaceCard({place,close}:{place:SuggestedPlace;close:()=>void}){
     </div>
   </aside>
 }
+function PullDistance({drag}:{drag:Drag}){
+  const {draft,index,position,base}=drag
+  const from=draft.stops[index], to=draft.stops[(index+2)%draft.stops.length]
+  const eachWay=base.stops.length===1
+  const vertical=position.y>140
+    ? {bottom:`max(8px, calc(100% - ${position.y-30}px))`}
+    : {top:Math.max(8,position.y+30)}
+  return <aside className="pull-distance" aria-label="Straight-line distance estimate"
+    style={{...vertical,left:`clamp(8px, calc(${position.x}px - var(--readout-width) / 2), calc(100% - var(--readout-width) - 8px))`}}>
+    <strong>Straight-line estimate</strong>
+    <div><span>From {from.name}</span><b>≈ {legDistanceLabel(draft,index)}{eachWay&&' each way'}</b></div>
+    {!eachWay&&<div><span>To {to.name}</span><b>≈ {legDistanceLabel(draft,index+1)}</b></div>}
+  </aside>
+}
+
 export function RouteMap(props:Props){
   const host=useRef<HTMLDivElement>(null), svg=useRef<SVGSVGElement>(null), map=useRef<maplibregl.Map|null>(null)
   const current=useRef(props); current.current=props
   const drag=useRef<Drag|null>(null), clouds=useRef<HTMLDivElement>(null)
   const syncOverlay=useRef<()=>void>(()=>{})
+  const syncPins=useRef<()=>void>(()=>{})
   const visiblePlaces=useRef<{place:SuggestedPlace;point:Point}[]>([])
   const cityLayers=useRef<string[]>([])
-  const [,redraw]=useState(0), [message,setMessage]=useState(''), [hint,setHint]=useState('')
+  const [,redraw]=useState(0), [message,setMessage]=useState('')
   const [places,setPlaces]=useState<Awaited<ReturnType<typeof suggestPlaces>>>([])
   const {placeCard,selectPlace}=props
   const [camera,setCamera]=useState(0)
@@ -249,6 +267,7 @@ export function RouteMap(props:Props){
     engine.on('render',()=>{
       if(!cameraDirty)return
       cameraDirty=false
+      syncPins.current()
       syncOverlay.current()
       if(clouds.current){
         const opacity=engine.getZoom()>11?'0':''
@@ -263,8 +282,11 @@ export function RouteMap(props:Props){
       const city=cityNear(engine,cityLayers.current,e.point,e.lngLat.lng,9)
       if(city)current.current.selectPlace(city)
     })
-    syncOverlay.current();setCamera(v=>v+1)
-    return ()=>{clearInterval(shimmer);cityLayers.current=[];map.current=null;engine.remove()}
+    syncPins.current();syncOverlay.current();setCamera(v=>v+1)
+    return ()=>{
+      if(drag.current?.frame!==undefined)cancelAnimationFrame(drag.current.frame)
+      clearInterval(shimmer);cityLayers.current=[];map.current=null;engine.remove()
+    }
   },[])
   useEffect(()=>{
     if(!map.current)return
@@ -297,27 +319,12 @@ export function RouteMap(props:Props){
   useLayoutEffect(()=>{
     const overlay=svg.current!
     const pins=Array.from(overlay.querySelectorAll<SVGGElement>('.place-pin'))
-    const legs=Array.from(overlay.querySelectorAll<SVGGElement>('[data-route-leg]')).map(leg=>({
-      paths:leg.querySelectorAll('path'),
-      tag:leg.querySelector('.map-tag'),
-    }))
-    const stops=Array.from(overlay.querySelectorAll<SVGGElement>('[data-route-stop]')).map(stop=>({
-      group:stop,
-      ball:stop.querySelector('[data-ball]')!,
-      label:stop.querySelector('.map-label')!,
-      tag:stop.querySelector('.map-tag'),
-      handle:stop.querySelector('.stop-handle'),
-    }))
-    const cat=overlay.querySelector('[data-route-cat]')
-    let lastScale:number|undefined
-    // The camera changes SVG geometry. React keeps ownership of the contents and handlers.
-    syncOverlay.current=()=>{
+    // Pulling the yarn changes the route, but the visible snap targets stay in place.
+    syncPins.current=()=>{
       const engine=map.current
       if(!engine)return
-      overlay.removeAttribute('visibility')
       const {clientWidth:width,clientHeight:height}=engine.getContainer()
-      const centerLng=engine.getCenter().lng,zoom=engine.getZoom(),scale=ballScale(zoom)
-      const points=projectStops(engine,trip,centerLng)
+      const centerLng=engine.getCenter().lng,zoom=engine.getZoom()
       const visible:typeof visiblePlaces.current=[]
       let citiesByName:ReturnType<typeof renderedCities>|undefined
       pins.forEach((pin,i)=>{
@@ -342,6 +349,31 @@ export function RouteMap(props:Props){
         }
       })
       visiblePlaces.current=visible
+    }
+    syncPins.current()
+  },[candidates])
+  useLayoutEffect(()=>{
+    const overlay=svg.current!
+    const legs=Array.from(overlay.querySelectorAll<SVGGElement>('[data-route-leg]')).map(leg=>({
+      paths:leg.querySelectorAll('path'),
+      tag:leg.querySelector('.map-tag'),
+    }))
+    const stops=Array.from(overlay.querySelectorAll<SVGGElement>('[data-route-stop]')).map(stop=>({
+      group:stop,
+      ball:stop.querySelector('[data-ball]')!,
+      label:stop.querySelector('.map-label')!,
+      tag:stop.querySelector('.map-tag'),
+      handle:stop.querySelector('.stop-handle'),
+    }))
+    const cat=overlay.querySelector('[data-route-cat]')
+    let lastScale:number|undefined
+    // The camera changes SVG geometry. React keeps ownership of the contents and handlers.
+    syncOverlay.current=()=>{
+      const engine=map.current
+      if(!engine)return
+      overlay.removeAttribute('visibility')
+      const scale=ballScale(engine.getZoom())
+      const points=projectStops(engine,trip)
       legs.forEach(({paths,tag},i)=>{
         const {path,center}=curve(points[i],points[(i+1)%points.length],ratio,trip.mode==='loop',points.length===1)
         paths.forEach(node=>node.setAttribute('d',path))
@@ -372,7 +404,7 @@ export function RouteMap(props:Props){
       lastScale=scale
     }
     syncOverlay.current()
-  },[trip,ratio,candidates,sel,props.notes])
+  },[trip,ratio,sel,props.notes])
   function point(e:ReactPointer){const box=svg.current!.getBoundingClientRect();return {x:e.clientX-box.left,y:e.clientY-box.top}}
   function begin(e:ReactPointer,kind:Drag['kind'],index:number){
     if(e.button!==0||drag.current)return
@@ -381,16 +413,25 @@ export function RouteMap(props:Props){
     const engine=map.current
     if(!engine)return
     const p=projectStops(engine,trip)[index]
-    drag.current={kind,index,origin,base:props.trip,draft:props.trip,started:false,radius:p?Math.hypot(origin.x-p.x,origin.y-p.y):0}
+    drag.current={kind,index,pointerId:e.pointerId,origin,position:origin,base:props.trip,draft:props.trip,started:false,radius:p?Math.hypot(origin.x-p.x,origin.y-p.y):0}
     svg.current!.setPointerCapture(e.pointerId)
     if(kind==='size'&&p)setSel({id:trip.stops[index].id,angle:Math.atan2(origin.y-p.y,origin.x-p.x)})
     selectPlace(null)
   }
   function move(e:ReactPointer){
     const d=drag.current
+    if(!d||d.pointerId!==e.pointerId)return
+    d.position=point(e)
+    if(d.kind!=='pull'){updateDraft(d);return}
+    if(d.frame===undefined)d.frame=requestAnimationFrame(()=>{
+      d.frame=undefined
+      updateDraft(d)
+    })
+  }
+  function updateDraft(d:Drag){
     const engine=map.current
-    if(!engine||!d)return
-    const p=point(e), {base,index}=d
+    if(!engine)return
+    const {position:p,base,index}=d
     if(!d.started && Math.hypot(p.x-d.origin.x,p.y-d.origin.y)<4)return
     d.started=true
     if(d.kind==='size'){
@@ -408,18 +449,22 @@ export function RouteMap(props:Props){
       place=cityNear(engine,cityLayers.current,p,ll.lng,best)??place
       if(d.kind==='pull'){
         if(d.draft===base)d.draft=insert(base,index,place)
-        d.draft={...d.draft,stops:d.draft.stops.map((s,i)=>i===index+1?relocate(s,place,d.draft.stops.filter((_,n)=>n!==i)):s)}
-        const next=base.stops[(index+1)%base.stops.length]
-        setHint(base.stops.length===1?km(base.stops[0],place)+' each way':km(base.stops[index],place)+' · '+km(place,next))
+        else d.draft={...d.draft,stops:d.draft.stops.map((s,i)=>i===index+1?relocate(s,place,base.stops):s)}
       }else{
         d.draft={...base,stops:base.stops.map((s,i)=>i===index?relocate(s,place,base.stops.filter((_,n)=>n!==i)):s)}
       }
     }
     props.preview(d.draft);redraw(v=>v+1)
   }
-  function end(cancel:boolean){
-    const d=drag.current;if(!d)return
-    drag.current=null;props.preview(null);setHint('')
+  function end(e:ReactPointer,cancel:boolean){
+    const d=drag.current
+    if(!d||d.pointerId!==e.pointerId)return
+    if(d.frame!==undefined)cancelAnimationFrame(d.frame)
+    if(!cancel&&d.kind!=='size'){
+      d.position=point(e)
+      updateDraft(d)
+    }
+    drag.current=null;props.preview(null)
     if(!cancel){
       if(d.started&&d.draft!==d.base)props.commit(d.draft)
       else if(!d.started){
@@ -430,10 +475,7 @@ export function RouteMap(props:Props){
     redraw(v=>v+1)
   }
   const c=slack?'#e4572e':'#2f8f6b'
-  return <><div className="basemap" ref={host}/>{!new URLSearchParams(location.search).has('nofx')&&<div className="clouds" ref={clouds} aria-hidden="true"><i/><i/></div>}<svg ref={svg} className={'route-overlay'+(new URLSearchParams(location.search).has('nofx')?' calm':'')} visibility="hidden" aria-label="Trip yarn and stops" onPointerMove={move} onPointerUp={e=>{
-    if(drag.current?.started&&drag.current.kind!=='size')move(e)
-    end(false)
-  }} onPointerCancel={()=>end(true)} onLostPointerCapture={()=>end(true)}>
+  return <><div className="basemap" ref={host}/>{!new URLSearchParams(location.search).has('nofx')&&<div className="clouds" ref={clouds} aria-hidden="true"><i/><i/></div>}<svg ref={svg} className={'route-overlay'+(new URLSearchParams(location.search).has('nofx')?' calm':'')} visibility="hidden" aria-label="Trip yarn and stops" onPointerMove={move} onPointerUp={e=>end(e,false)} onPointerCancel={e=>end(e,true)} onLostPointerCapture={e=>end(e,true)}>
     {candidates.map(s=>
       <g className="place-pin" data-kind={s.kind} key={s.sourceUrl}
         role="button" tabIndex={0} aria-label={s.name} aria-expanded={placeCard?.sourceUrl===s.sourceUrl}
@@ -466,6 +508,7 @@ export function RouteMap(props:Props){
       {props.notes&&<g className="map-tag" onClick={()=>props.select({kind:'stops',index:i})}><rect width="25" height="20" rx="4"/><text x="5" y="15">✉</text></g>}
     </g>})}
   </svg>
-  {(hint||message)&&<output className="map-message">{hint||message}</output>}</>
+  {drag.current?.kind==='pull'&&drag.current.started&&<PullDistance drag={drag.current}/>}
+  {message&&<output className="map-message">{message}</output>}</>
 }
 
