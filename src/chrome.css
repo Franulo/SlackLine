@@ -48,7 +48,7 @@
 }
 .sl-chrome-route {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  max-width: 32ch; width: fit-content;
+  max-width: min(32ch, 100%); width: fit-content;
   border-radius: 5px; margin-top: 3px; padding: 1px 7px;
   background: rgb(255 255 255 / .83); font-size: .875rem; font-weight: 650;
 }

@@ -14,11 +14,7 @@ I used OpenAI Codex to help plan and develop SlackLine. The earlier entries para
 | 8     | Change the opening screen to the menu of previously planned trips. Improve the city picker because it offered too few choices, and address the awkward GeoNames link.                                                                                                                                                                                                                            |
 | 9     | Explain how to stop the running app.                                                                                                                                                                                                                                                                                                                                                             |
 | 10    | Stop the local SlackLine server and give me the command to start it again.                                                                                                                                                                                                                                                                                                                       |
-| 11    | Summarize my prompts in a file in the project's docs folder so I can disclose the AI assistance in my submission.                                                                                                                                                                                                                                                                                |
-
-## Codex's contribution
-
-Codex drafted the implementation plan and acceptance checklist, wrote application code, and ran build and data checks. Codex proposed browser local storage for saved trips, chose the default map tile provider, and implemented the city-picker feedback by adding 44 initial destinations and moving the provider link into a credits section. My request to meet every requirement was a project goal. At the time of this summary, the full browser acceptance checklist still awaited verification.
+| 11    | Summarize my prompts in a file in the project's docs folder so I can disclose the AI assistance in my submission.                                                                                                                                                                                                                                                                                
 
 
 AI prompt No.2
@@ -87,4 +83,22 @@ Here are the instructions you gave me in this conversation, in order:
 - The stick length, thickness, and knob size are set in `syncOverlay`, so they follow the zoom scale without extra React renders.
 - Search combines Wikipedia (sites) and Open-Meteo (towns), debounced and cancellable. Choosing a result flies the map there and opens the place card, with a marker kept visible for the selected place.
 - Postcards default to `left: 50%` centered and `top: 12%`. Dragged positions still override this.
+
+## Yarn tension while zooming
+
+23. Fix the yarn tightening when zooming in. In the two Iberian escape screenshots, the Lisbon–Barcelona strand looks tighter at the closer zoom even though the trip length and stay allocations are identical.
+
+### Implementation notes
+
+- The yarn bend scales with the projected length of the leg, so a given stay budget produces the same curve shape across zoom levels.
+
+## Planner header
+
+24. Keep the arrow-separated route summary below the trip name from overlapping the place search bar. The Iberian escape screenshot shows the route through Lisbon, Porto, Valladolid, and Madrid extending beneath search.
+
+### Implementation notes
+
+- Long routes truncate within the trip name column. The full route remains available on hover.
+
+
 

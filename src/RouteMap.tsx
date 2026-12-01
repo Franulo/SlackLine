@@ -40,10 +40,11 @@ function curve(a:Point,b:Point,sag:number,loop:boolean,single:boolean) {
     const width = 58+sag*30, height = 55+sag*76
     return {path:`M ${a.x} ${a.y} c ${-width*2} ${height*1.4} ${width*2} ${height*1.4} 0 0`,center:{x:a.x,y:a.y+height*1.05}}
   }
-  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1
+  const dx=b.x-a.x,dy=b.y-a.y
   const direction=loop ? 1 : dx>=0 ? 1 : -1
-  const bend= Math.min(200,len*.42)*sag
-  const m=mid(a,b), c={x:m.x-direction*dy/len*bend,y:m.y+direction*dx/len*bend}
+  // Scale the perpendicular offset with the leg so zoom preserves its shape.
+  const bend=.42*sag*direction
+  const m=mid(a,b), c={x:m.x-dy*bend,y:m.y+dx*bend}
   return {path:`M ${a.x} ${a.y} Q ${c.x} ${c.y} ${b.x} ${b.y}`,center:mid(m,c)}
 }
 // Warm, muted palette so the red yarn stays the loudest thing on the map.
@@ -119,6 +120,24 @@ function cityNear(m:maplibregl.Map,layers:string[],point:Point,lngReference:numb
     }
   }
   return closest
+}
+const cityNameKey=(name:string)=>name.normalize('NFD').replace(/\p{M}/gu,'').trim().toLowerCase()
+function renderedCities(m:maplibregl.Map,layers:string[]){
+  const citiesByName=new Map<string,Place[]>()
+  if(!layers.length)return citiesByName
+  for(const feature of m.queryRenderedFeatures({layers})){
+    if(feature.geometry.type!=='Point')continue
+    const [lng,lat]=feature.geometry.coordinates
+    for(const name of new Set([feature.properties.name_en,feature.properties['name:en'],feature.properties.name])){
+      if(typeof name!=='string'||!name)continue
+      const key=cityNameKey(name)
+      const matches=citiesByName.get(key)
+      const place={name,lng,lat}
+      if(matches)matches.push(place)
+      else citiesByName.set(key,[place])
+    }
+  }
+  return citiesByName
 }
 // Gentle sea shimmer: repaints only while the camera is still, slow, and on screen.
 function startShimmer(m:maplibregl.Map,busy:()=>boolean){
@@ -226,6 +245,7 @@ export function RouteMap(props:Props){
     let cameraDirty=true
     engine.on('move',()=>{cameraDirty=true})
     engine.on('resize',()=>{cameraDirty=true;setCamera(v=>v+1)})
+    engine.on('sourcedata',()=>{cameraDirty=true})
     engine.on('render',()=>{
       if(!cameraDirty)return
       cameraDirty=false
@@ -308,12 +328,21 @@ export function RouteMap(props:Props){
       const centerLng=engine.getCenter().lng,zoom=engine.getZoom(),scale=ballScale(zoom)
       const points=projectStops(engine,trip,centerLng)
       const visible:typeof visiblePlaces.current=[]
+      let citiesByName:ReturnType<typeof renderedCities>|undefined
       pins.forEach((pin,i)=>{
         const place=candidates[i]
         const point=engine.project([nearbyLongitude(place.lng,centerLng),place.lat])
-        const show=visible.length<10&&point.x>=0&&point.x<=width&&point.y>=0&&point.y<=height&&
+        let show=visible.length<10&&point.x>=0&&point.x<=width&&point.y>=0&&point.y<=height&&
           (place.pageId===undefined||zoom>=4)&&
           visible.every(other=>Math.hypot(point.x-other.point.x,point.y-other.point.y)>=28)
+        if(show&&place.kind==='city'){
+          citiesByName??=renderedCities(engine,cityLayers.current)
+          const key=cityNameKey(place.name)
+          const matches=citiesByName.get(key)??[]
+          // Match city centers geographically because providers may place their dots on different streets.
+          show=!matches.some(city=>distance(place,city)<8)
+          if(show)citiesByName.set(key,[...matches,place])
+        }
         if(show&&pin.hasAttribute('display'))pin.removeAttribute('display')
         if(!show&&!pin.hasAttribute('display'))pin.setAttribute('display','none')
         if(show){
