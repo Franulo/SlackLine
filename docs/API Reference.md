@@ -26,7 +26,7 @@ SlackLine runs in the browser. The map and place features request public map and
 | --- | --- |
 | [MapLibre GL JS](https://maplibre.org/maplibre-gl-js/docs/API/) and WebGL | [RouteMap.tsx](../src/RouteMap.tsx) uses the bundled MapLibre library for map rendering, navigation, querying city features, and projecting geographic coordinates into the SVG overlay. |
 | Fetch, `AbortController`, and `URLSearchParams` | [places.ts](../src/places.ts) and [travelGuide.ts](../src/travelGuide.ts) build and send API requests. The planner, ticket, and place card cancel requests when their inputs change. |
-| SVG geometry, Canvas 2D, and Pointer Events | [RouteMap.tsx](../src/RouteMap.tsx) samples the SVG yarn path to find the closest leg, draws the city icon with Canvas 2D, and captures pointer drags to edit the route. [main.tsx](../src/main.tsx) uses pointer capture for draggable postcards and trip reordering. |
+| SVG, Canvas 2D, and Pointer Events | [RouteMap.tsx](../src/RouteMap.tsx) uses SVG for the route overlay, draws the city icon with Canvas 2D, and captures pointer drags to edit the route. [main.tsx](../src/main.tsx) uses pointer capture for draggable postcards and trip reordering. |
 | Web Storage and Web Crypto | [main.tsx](../src/main.tsx) reads and writes the trip library through `localStorage` under `slackline.library.v1`. [model.ts](../src/model.ts) uses `crypto.randomUUID()` for trips, stops, and legs. |
 | Browser dates and locale formatting | [model.ts](../src/model.ts) computes relative day ranges and formats calendar dates using the trip start date and UTC day offsets. |
 

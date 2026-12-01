@@ -260,17 +260,8 @@ export function RouteMap(props:Props){
     engine.on('load',()=>{if(!import.meta.env.VITE_MAPTILER_KEY){paintMap(engine);shimmer=startShimmer(engine,()=>!!drag.current)};setMessage('');setCamera(v=>v+1)})
     engine.on('error',()=>{if(!engine.isStyleLoaded())setMessage('Map tiles are unavailable. Check your connection.')})
     engine.on('click',e=>{
-      const {trip,commit,selectPlace}=current.current
       const city=cityNear(engine,cityLayers.current,e.point,e.lngLat.lng,9)
-      if(city){selectPlace(city);return}
-      const place={name:'Map stop',lng:e.lngLat.wrap().lng,lat:e.lngLat.lat}
-      const paths=Array.from(svg.current?.querySelectorAll<SVGPathElement>('path[data-leg]')??[])
-      let nearest=0,best=Infinity
-      paths.forEach((path,index)=>{
-        const length=path.getTotalLength()
-        for(let i=0;i<=24;i++){const p=path.getPointAtLength(length*i/24),d=Math.hypot(e.point.x-p.x,e.point.y-p.y);if(d<best){best=d;nearest=index}}
-      })
-      commit(insert(trip,nearest,place))
+      if(city)current.current.selectPlace(city)
     })
     syncOverlay.current();setCamera(v=>v+1)
     return ()=>{clearInterval(shimmer);cityLayers.current=[];map.current=null;engine.remove()}
@@ -457,7 +448,7 @@ export function RouteMap(props:Props){
     )}
     {trip.legs.map((leg,i)=><g key={leg.id} data-route-leg>
       <path stroke="#22302a" strokeWidth="8"/><path stroke={c} strokeWidth="5.5"/><path stroke="#ffd9bd" strokeWidth="1.8" strokeDasharray="5 5"/>
-      <path data-leg={i} className="grab-leg" onPointerDown={e=>begin(e,'pull',i)}/>
+      <path className="grab-leg" onPointerDown={e=>begin(e,'pull',i)}/>
       {props.notes&&<g className="map-tag" onClick={()=>props.select({kind:'legs',index:i})}><title>{leg.days} {leg.days===1?'night':'nights'} in transit</title><rect x="-22" y="-10" width="44" height="22" rx="5"/><text textAnchor="middle" y="5">✉ {leg.days}n</text></g>}
     </g>)}
     {trip.legs.length>0&&<g data-route-cat><Cat width="40" height="44" mood={slack?'wobbly':'celebrate'}/></g>}

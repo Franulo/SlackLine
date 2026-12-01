@@ -93,6 +93,6 @@ Here are the instructions you gave me in this conversation, in order:
 - Postcards default to `left: 50%` centered and `top: 12%`. Dragged positions still override this.
 - Stops are renamed with a "Stop name" field above "Number of stays" in the Stay postcard (saved on Enter or blur like the days field; clearing it restores the default, which shows as the placeholder). A `customName` flag keeps the typed name when the stop is dragged. Unnamed map stops are numbered ("Map stop 1", "Map stop 2") so they are not duplicated. Older saved trips need no migration.
 
-## Merge resolution
+## Adding route stops
 
-25. Finish the in-progress merge using Kexin's version wherever the branches conflict.
+25. Add new stops only when the user grabs and drags the yarn. A click on the map should leave the route as it is.
