@@ -253,7 +253,7 @@ export function RouteMap(props:Props){
     let engine:maplibregl.Map, shimmer:number|undefined
     try{
       const key=import.meta.env.VITE_MAPTILER_KEY
-      engine=new maplibregl.Map({container:host.current!, style:key?'https://api.maptiler.com/maps/streets-v2/style.json?key='+encodeURIComponent(key):'https://tiles.openfreemap.org/styles/liberty', center:[first.stops[0].lng,first.stops[0].lat],zoom:7,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false})
+      engine=new maplibregl.Map({container:host.current!, style:key?'https://api.maptiler.com/maps/streets-v2/style.json?key='+encodeURIComponent(key):'https://tiles.openfreemap.org/styles/liberty', center:[first.stops[0].lng,first.stops[0].lat],zoom:7,attributionControl:false,dragRotate:false,pitchWithRotate:false})
     }catch{setMessage('The map needs WebGL. Enable graphics acceleration and reload.');return}
     map.current=engine
     const bounds=new maplibregl.LngLatBounds()
