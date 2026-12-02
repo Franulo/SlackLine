@@ -16,9 +16,7 @@ I used OpenAI Codex to help plan and develop SlackLine. The earlier entries para
 | 10    | Stop the local SlackLine server and give me the command to start it again.                                                                                                                                                                                                                                                                                                                       |
 | 11    | Summarize my prompts in a file in the project's docs folder so I can disclose the AI assistance in my submission.                                                                                                                                                                                                                                                                                |
 
-## Codex's contribution
 
-Codex drafted the implementation plan and acceptance checklist, wrote application code, and ran build and data checks. Codex proposed browser local storage for saved trips, chose the default map tile provider, and implemented the city-picker feedback by adding 44 initial destinations and moving the provider link into a credits section. My request to meet every requirement was a project goal. At the time of this summary, the full browser acceptance checklist still awaited verification.
 
 
 AI prompt No.2
@@ -106,3 +104,4 @@ Here are the instructions you gave me in this conversation, in order:
 ## Map controls
 
 29. Remove the lower-right attribution button that lists Mapzen, AWS Terrain Tiles, OpenFreeMap, OpenMapTiles, and OpenStreetMap. Keep the rest of the interface and its behavior unchanged.
+
