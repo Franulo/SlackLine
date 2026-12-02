@@ -105,3 +105,17 @@ Here are the instructions you gave me in this conversation, in order:
 
 29. Remove the lower-right attribution button that lists Mapzen, AWS Terrain Tiles, OpenFreeMap, OpenMapTiles, and OpenStreetMap. Keep the rest of the interface and its behavior unchanged.
 
+
+## Final presentation slides
+
+These prompts were given to Claude Code (Claude Fable 5.2), not Codex.
+
+30. Analyse the project, which is the demo for the final assignment of the UI/UX class. Read the assignment in `Assignment 5_ Final Project.md` and the implementation plan, technical requirements, and other files in the docs folder. The goal is the final three-minute presentation slides. Create a plan, ask questions, and then build it. In the answers to the questions, you pointed to the user research you had added in `docs/HCI Final Project.md`, chose screenshot sequences over GIFs or video, chose Georgia and Arial over the app's Fraunces and Figtree, and gave the team as Franciszek Balamut, Timo Stucki, and Kexin Lin.
+31. Make the slides in a format we can edit later and also use in Google Slides.
+
+### Implementation notes
+
+- The deck is `docs/SlackLine Final Presentation.pptx`: seven 16:9 slides with native, editable text boxes and shapes, plus a timed script in the speaker notes. The cropped screenshots it uses are in `docs/presentation-assets/`.
+- The screenshots come from the running app, driven with headless Chrome. The demo trip follows the persona: Hanoi to Singapore in 60 days, with stops in Siem Reap, Bangkok, and George Town. The trip data, notes, and start date in the screenshots are demo content written by the AI.
+- The storyline, slide wording, and speaker notes were drafted by the AI from the interview findings and persona in `docs/HCI Final Project.md`. The quote on the problem slide is the persona's quote and is labeled as such. "A lot of work and confusing" is participant X's wording from the research summary.
+- The existing `docs/SlackLine Interface.pptx` was left unchanged.
